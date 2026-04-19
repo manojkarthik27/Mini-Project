@@ -1,0 +1,72 @@
+import sys
+import subprocess
+from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit, QFileDialog
+from PyQt5.QtGui import QPixmap
+
+class SteganographyTool(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Steganography Tool")
+
+        # Create UI components
+        self.image_label = QLabel()
+        self.secret_message_edit = QTextEdit()
+        self.hide_button = QPushButton("Hide Message")
+        self.extract_button = QPushButton("Extract Message")
+
+        # Layout
+        layout = QVBoxLayout()
+        layout.addWidget(self.image_label)
+        layout.addWidget(self.secret_message_edit)
+
+        buttons_layout = QHBoxLayout()
+        buttons_layout.addWidget(self.hide_button)
+        buttons_layout.addWidget(self.extract_button)
+        layout.addLayout(buttons_layout)
+
+        self.setLayout(layout)
+
+        # Connect signals to slots
+        self.hide_button.clicked.connect(self.hide_message)
+        self.extract_button.clicked.connect(self.extract_message)
+
+    def hide_message(self):
+        # Select cover image
+        image_path, _ = QFileDialog.getOpenFileName(self, "Select Cover Image")
+        if image_path:
+            # Get secret message from text edit
+            secret_message = self.secret_message_edit.toPlainText()
+
+            # Hide the message within the image using steghide
+            subprocess.run(['steghide', 'embed', '-cf', image_path, '-ef', '/tmp/secret.txt', '-sf', '/tmp/stego_image.jpg', '-p', 'password'], input=secret_message.encode())
+
+            # Save the stego image
+            output_path, _ = QFileDialog.getSaveFileName(self, "Save Stego Image")
+            if output_path:
+                subprocess.run(['mv', '/tmp/stego_image.jpg', output_path])
+                self.show_image(output_path)
+
+    def extract_message(self):
+        # Select stego image
+        image_path, _ = QFileDialog.getOpenFileName(self, "Select Stego Image")
+        if image_path:
+            # Extract the secret message from the stego image using steghide
+            subprocess.run(['steghide', 'extract', '-sf', image_path, '-xf', '/tmp/extracted.txt', '-p', 'password'])
+            
+            # Read the extracted message from the file
+            with open('/tmp/extracted.txt', 'r') as file:
+                secret_message = file.read()
+
+            # Display the secret message
+            self.secret_message_edit.setPlainText(secret_message)
+
+    def show_image(self, image_path):
+        pixmap = QPixmap(image_path)
+        self.image_label.setPixmap(pixmap)
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = SteganographyTool()
+    window.show()
+    sys.exit(app.exec_())
